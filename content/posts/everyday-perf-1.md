@@ -265,7 +265,7 @@ As we restrict creation of values, let's make it more explicit that this is the 
 the type parameter `T` now being readily available during initialization, we can change
 `GetAll()` into an immutable property:
 
-```csharp
+```csharp {linenos=table}
 public static IEnumerable<T> All { get; } 
     = typeof(T)
         .GetProperties(System.Reflection.BindingFlags.Public 
@@ -297,14 +297,14 @@ However, I still think the `Parse<K>` shared code is a bit too complex with pass
  `value` is only used for the exception. How could we get rid of that? Having the `All`-property, let's prepare
 static fields to semantically encode that we want to access enumeration values by key or value:
 
-```csharp
+```csharp {linenos=table}
 private static readonly Dictionary<string, T> _valuesByName = All.ToDictionary(x => x.Name);
 private static readonly Dictionary<int, T> _valuesByValue = All.ToDictionary(x => x.Value);
 ```
 As a practical add-on, this also validates that each name and value is actually unique (which is
 desired in this case). It also allows us to get rid of `Parse<K>` and leaves us with simple `FromName` and `FromValue` methods:
 
-```csharp
+```csharp {linenos=table}
  public static T FromValue(int value)
  {
      if (!_valuesByValue.TryGetValue(value, out var result))
@@ -346,7 +346,7 @@ Last but not least, the dictionaries should be read-only. This is the only part 
 of performance knowledge: Static, only once created read-only collection should, as a rule of thumb, be *'Frozen'* instead
 of `ImmutableDictionary` or just using the static type `IReadOnlyDictionary`. But it's simple enough, no need for obscure performance magic:
 
-```csharp
+```csharp {linenos=table}
 private static readonly FrozenDictionary<string, T> _valuesByName = All.ToFrozenDictionary(x => x.Name);
 private static readonly FrozenDictionary<int, T> _valuesByValue = All.ToFrozenDictionary(x => x.Value);
 ```
