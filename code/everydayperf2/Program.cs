@@ -2,14 +2,18 @@
 using BenchmarkDotNet.Running;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 
 BenchmarkRunner.Run<Benchmarks>();
 
 
+[MemoryDiagnoser]
 public class Benchmarks
 {
-    private List<ItemV1> _contexts = null!; // DataLoader.GetData(count: 10);
+    private List<ItemV1> _contextsV1 = null!; // DataLoader.GetData(Count);
+    private List<ItemV2> _contextsV2 = null!; // DataLoader.GetData(Count);
+    private Dictionary<Guid, ItemV3> _contextsV3 = null!; // DataLoader.GetData(Count);
+    private Dictionary<Guid, ItemV4> _contextsV4 = null!; // DataLoader.GetData(Count);
+
     private Guid id = default;
 
     [Params(50, 500, 5000)]
@@ -18,61 +22,36 @@ public class Benchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _contexts = DataLoader.GetData(Count);
-        id = DataLoader.GetLongestChain(_contexts);
+        _contextsV1 = DataLoader.GetData(Count);
+        _contextsV2 = [.. _contextsV1.Select(ItemV2.FromV1)];
+        _contextsV3 = _contextsV1.Select(ItemV3.FromV1).ToDictionary(c => c.Id);
+        _contextsV4 = _contextsV1.Select(ItemV4.FromV1).ToDictionary(c => c.Id);
+        id = DataLoader.GetLongestChain(_contextsV1);
+    }
+
+    [Benchmark(Baseline = true)]
+    public string BuildV1()
+    {
+        return CreatorV1.Build(id, _contextsV1, "var1", "var2", "var7", "var8", "var10");
     }
 
     [Benchmark]
-    public string BuildV1()
+    public string BuildV2()
     {
-        return CreatorV1.Build(id, _contexts, "var1", "var2", "var7", "var8", "var10");
+        return CreatorV2.Build(id, _contextsV2, "var1", "var2", "var7", "var8", "var10");
+    }
+
+    [Benchmark]
+    public string BuildV3()
+    {
+        return CreatorV3.Build(id, _contextsV3, "var1", "var2", "var7", "var8", "var10");
+    }
+
+    [Benchmark]
+    public string BuildV4()
+    {
+        return CreatorV4.Build(id, _contextsV4, "var1", "var2", "var7", "var8", "var10");
     }
 }
 
-record VariableV1(string Name, string Value);
 
-record ItemV1(Guid Id, ImmutableList<VariableV1> Variables)
-{
-    public Guid? ParentId { get; init; }
-
-    public bool TryGetVariableValue(string name, [NotNullWhen(true)] out string? value)
-    {
-        value = Variables.FirstOrDefault(v => v.Name == name)?.Value;
-        return value is not null;
-    }
-}
-
-static class CreatorV1
-{
-    public static string Build(Guid id, List<ItemV1> context, params string[] variables)
-    {
-        ItemV1 context2Build = context.FirstOrDefault(c => c.Id == id)
-            ?? throw new ArgumentException($"Context with id {id} not found.");
-
-        var result = new StringBuilder();
-        foreach (var variable in variables)
-        {
-            if (!context2Build.TryGetVariableValue(variable, out string? value)
-                && context2Build.ParentId is Guid parentId)
-            {
-                value = TryGetVariableValue(parentId, context, variable);
-            }
-            result.AppendLine($"{variable}: {value ?? "null"}");
-        }
-        return result.ToString();
-    }
-
-    private static string? TryGetVariableValue(Guid id, List<ItemV1> context, string variable)
-    {
-        ItemV1 context2Build = context.FirstOrDefault(c => c.Id == id)
-            ?? throw new ArgumentException($"Context with id {id} not found.");
-
-        if (!context2Build.TryGetVariableValue(variable, out string? value)
-            && context2Build.ParentId is Guid parentId)
-        {
-            value = TryGetVariableValue(parentId, context, variable);
-        }
-
-        return value;
-    }
-}
